@@ -90,13 +90,13 @@ jobs:
           echo "os: ${{ matrix.os }}"
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
       - name: Set up Python ${{ matrix.pythonVersion }}
         id: setup_python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.pythonVersion }}
           cache: "pip"

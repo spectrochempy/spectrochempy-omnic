@@ -1213,7 +1213,7 @@ class OMNICReader:
 
         return fid, filename
 
-    def _read_header(self, fid, pos,is_first_spectrum=True):
+    def _read_header(self, fid, pos, is_first_spectrum=True):
         r"""
         Read spectrum/ifg/series header.
 
@@ -1362,7 +1362,9 @@ class OMNICReader:
             out["units"] = None
             out["title"] = "intensity"
             if is_first_spectrum:
-                info_(f"The nature of data is not recognized (key == {key}), title set to 'Intensity'")
+                info_(
+                    f"The nature of data is not recognized (key == {key}), title set to 'Intensity'"
+                )
 
         # firstx, lastx
         fid.seek(pos + 16)
