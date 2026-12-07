@@ -240,7 +240,6 @@ class OMNICReader:
     optical_velocity = None
     laser_frequency = None
     laser_frequency_units = None
-    _history = []
 
     # ======================================================================================
     # Initialization and reading
@@ -256,6 +255,8 @@ class OMNICReader:
         **kwargs : dict
             Additional keyword arguments for reading.
         """
+        self._history = []
+
         # Check the source
         source, suffix = self._check_source(source, **kwargs)
 
@@ -281,7 +282,6 @@ class OMNICReader:
                 sep=" ",
                 timespec="seconds",
             )
-            value = str(value).capitalize()
             history.append(f"{date}> {value}")
         return history
 
@@ -720,6 +720,11 @@ class OMNICReader:
 
     def _read_srs(self, source, **kwargs):
         fid, filename = self._openfid(source, **kwargs)
+        with fid:
+            self._read_srs_stream(fid, filename, **kwargs)
+
+    def _read_srs_stream(self, fid, filename, **kwargs):
+        history = None
         if "return_bg" in kwargs:
             warnings.warn(
                 "The `return_bg` parameter is deprecated, use `background` instead.",
@@ -919,7 +924,6 @@ class OMNICReader:
 
             pos_info_data = index[0]
             pos_bg = index[1]
-            pos_x = index[2]
             pos_data = index[3]
 
             if len(index) != 4:
@@ -1041,12 +1045,12 @@ class OMNICReader:
         else:
             self.y = np.array([0], dtype="float32")
         self.y_timestamp = min(self.y)
-        if "history" in locals():
+        if history:
             self.history = (
                 "Omnic 'DATA PROCESSING HISTORY' :\n"
-                "--------------------------------\n" + history,
+                "--------------------------------\n" + history
             )
-        self.history = " imported from srs file " + str(self.filename)
+        self.history = "Imported from srs file " + str(self.filename)
 
         self.laser_frequency = info["reference_frequency"]
         self.laser_frequency_units = "cm^-1"
@@ -1056,8 +1060,6 @@ class OMNICReader:
         if self.x_units is None and self.x_title == "data points":
             # interferogram
             self.interferogram = True
-
-        fid.close()
 
     def _read_ddr(self, *args, **kwargs):
         self._read_spa(*args, **kwargs)

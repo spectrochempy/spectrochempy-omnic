@@ -130,6 +130,51 @@ class TestOMNICSeries:
             assert bg.data.shape == expected_bg_shape
             assert str(bg) == f"OMNICReader: {bg.filename.name} {expected_bg_shape}"
 
+    @pytest.mark.parametrize("outcome", ["success", "unsupported_background", "error"])
+    def test_srs_closes_stream(self, monkeypatch, outcome):
+        """The reader releases its stream on every exit path."""
+        from io import BytesIO
+
+        path = IRDATA / "omnic_series" / "rapid_scan.srs"
+        content = b"invalid series" if outcome == "error" else path.read_bytes()
+        stream = BytesIO(content)
+        monkeypatch.setattr(OMNICReader, "_openfid", lambda *a, **kw: (stream, path))
+        if outcome == "error":
+            with pytest.raises(OMNICReaderError, match="only implemented"):
+                OMNICReader(content, suffix=".srs")
+        elif outcome == "unsupported_background":
+            monkeypatch.setattr(
+                OMNICReader, "_read_header", lambda *a: {"background_name": "sample"}
+            )
+            assert OMNICReader(path, background=True).data is None
+        else:
+            assert OMNICReader(path).data.shape == (643, 4160)
+        assert stream.closed
+
+    @pytest.mark.parametrize("vendor_text", ["Applied ATR Correction", ""])
+    def test_srs_history(self, monkeypatch, vendor_text):
+        """Preserve native text, import paths and history isolation across reads."""
+        path = IRDATA / "omnic_series" / "rapid_scan.srs"
+        read_header = OMNICReader._read_header
+
+        def read_with_history(self, *args):
+            info = read_header(self, *args)
+            info["history"] = vendor_text
+            return info
+
+        monkeypatch.setattr(OMNICReader, "_read_header", read_with_history)
+        series = OMNICReader(path)
+        background = OMNICReader(path, background=True)
+        imported = f"Imported from srs file {path}"
+        messages = [entry.split("> ", 1)[1] for entry in series.history]
+        expected = [imported]
+        if vendor_text:
+            expected.insert(
+                0, "Omnic 'DATA PROCESSING HISTORY' :\n" + "-" * 32 + "\n" + vendor_text
+            )
+        assert messages == expected
+        assert [entry.split("> ", 1)[1] for entry in background.history] == [imported]
+
 
 class TestErrorHandling:
     """Tests for error handling in OMNICReader."""
